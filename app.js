@@ -1,4 +1,4 @@
-const APP_VER=17;
+const APP_VER=18;
 
 /* ---------- utilidades ---------- */
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -47,7 +47,7 @@ function parcelaCents(tx,i){const N=tx.parcelas||1;if(tx.valorBase==='parcela')r
   const base=Math.floor(tx.valorCents/N);return i<N?base:tx.valorCents-base*(N-1)}
 function firstDate(tx){const card=tx.cartaoId&&S.cards.find(c=>c.id===tx.cartaoId);return card?faturaDue(tx.data,card):tx.data}
 function occsOf(tx,limitKey){const out=[],start=firstDate(tx),k0=start.slice(0,7),day=+start.slice(8,10);
-  const mk=(off,n,N,c)=>{const key=addM(k0,off),vr=tx.modo==='recorrente'&&tx.valorVariavel===true,inf=vr&&tx.valores?.[key]!=null;const o={tx,key,date:clampDay(key,day),cents:inf?tx.valores[key]:c,n,N,paid:tx.pagos?.[key]===true,variavel:vr,informado:inf},pc=!tx.cartaoId&&tx.parciais?.[key];if(pc&&pc.c>0){if(pc.quitado){out.push({...o,full:o.cents,cents:pc.c,paid:true,ts:pc.ts,parcial:'quitado'});return}out.push({...o,full:o.cents,cents:pc.c,paid:true,ts:pc.ts,parcial:'parte'});out.push({...o,full:o.cents,cents:Math.max(0,o.cents-pc.c),ts:o.paid?tx.pagosEm?.[key]:undefined,parcial:'resto'});return}out.push(o)};
+  const mk=(off,n,N,c)=>{const key=addM(k0,off),vr=tx.modo==='recorrente'&&tx.valorVariavel===true,inf=vr&&tx.valores?.[key]!=null;const o={tx,key,date:clampDay(key,day),cents:inf?tx.valores[key]:c,n,N,paid:tx.pagos?.[key]===true,variavel:vr,informado:inf},pc=!tx.cartaoId&&tx.parciais?.[key];if(pc&&pc.c!=null&&(pc.quitado||pc.c>0)){if(pc.quitado){out.push({...o,full:o.cents,cents:pc.c,paid:true,ts:pc.ts,parcial:'quitado',prox:!!pc.prox});return}out.push({...o,full:o.cents,cents:pc.c,paid:true,ts:pc.ts,parcial:'parte'});out.push({...o,full:o.cents,cents:Math.max(0,o.cents-pc.c),ts:o.paid?tx.pagosEm?.[key]:undefined,parcial:'resto'});return}out.push(o)};
   if(tx.modo==='parcelado'){const N=tx.parcelas||1,k=tx.parcelaInicial||1;for(let i=k;i<=N;i++)mk(i-k,i,N,parcelaCents(tx,i))}
   else if(tx.modo==='recorrente'){const end=tx.fim&&tx.fim<limitKey?tx.fim:limitKey;for(let o=0;addM(k0,o)<=end;o++)mk(o,null,null,tx.valorCents)}
   else mk(0,null,null,tx.valorCents);
@@ -265,8 +265,8 @@ function catBar(c,v,max,total,meta=''){return `<button class="bar" data-act="fil
 function txRow(o){const d=o.debt,t=o.tx,rec=tipoOf(o)==='receita';
   const forma=d?'<span class="chip sm warn">Dívida</span>':t.modo==='parcelado'?`<span class="chip sm">Parcela ${o.n}/${o.N}</span>`:t.modo==='recorrente'?(o.variavel?`<span class="chip sm ${o.informado?'':'warn'}">${o.informado?'Variável':'Estimado'}</span> <button class="btn sm" data-act="set-val" data-id="${t.id}" data-k="${o.key}">${o.informado?'Alterar':'Informar'}</button>`:'<span class="chip sm">Recorrente</span>'):'<span class="chip sm">À vista</span>';
   const card=t?.cartaoId&&S.cards.find(c=>c.id===t.cartaoId);
-  const pz=o.parcial==='parte'?` <span class="chip sm good">Parte paga</span>`:o.parcial==='resto'?` <span class="chip sm warn">Restante</span>`:o.parcial==='quitado'?` <span class="chip sm">Valor ajustado</span>`:'';
-  const stat=o.parcial==='parte'||o.parcial==='quitado'?`<button class="btn sm" data-act="parc-pay" data-id="${t.id}" data-k="${o.key}">${rec?'Recebido':'Pago'} ${o.parcial==='parte'?'em parte':'ajustado'}</button>`:d?`<button class="btn sm" data-act="pay-debt" data-id="${d.id}">Pagar</button>`:card?(o.paid?'<span class="chip sm good">Fatura paga</span>':'<span class="chip sm">Na fatura</span>'):`<label class="tog" data-stop="1"><input type="checkbox" data-act="mark-box" data-id="${t.id}" data-k="${o.key}" ${o.paid?'checked':''}><span>${o.paid?(rec?'Recebido':'Pago'):(rec?'A receber':(o.date<TODAY?'Atrasado':'A pagar'))}</span></label>${!o.paid&&!o.parcial?`<button class="lnk" data-act="parc-pay" data-id="${t.id}" data-k="${o.key}">Outro valor</button>`:''}`;
+  const pz=o.parcial==='parte'?` <span class="chip sm good">Parte paga</span>`:o.parcial==='resto'?` <span class="chip sm warn">Restante</span>`:o.parcial==='quitado'?(o.prox?` <span class="chip sm">Passado p/ ${mShort(addM(o.key,1))}</span>`:` <span class="chip sm">Valor ajustado</span>`):'';
+  const stat=o.parcial==='parte'||o.parcial==='quitado'?`<button class="btn sm" data-act="parc-pay" data-id="${t.id}" data-k="${o.key}">${o.prox&&!o.cents?'Adiado':`${rec?'Recebido':'Pago'} ${o.parcial==='parte'?'em parte':'ajustado'}`}</button>`:d?`<button class="btn sm" data-act="pay-debt" data-id="${d.id}">Pagar</button>`:card?(o.paid?'<span class="chip sm good">Fatura paga</span>':'<span class="chip sm">Na fatura</span>'):`<label class="tog" data-stop="1"><input type="checkbox" data-act="mark-box" data-id="${t.id}" data-k="${o.key}" ${o.paid?'checked':''}><span>${o.paid?(rec?'Recebido':'Pago'):(rec?'A receber':(o.date<TODAY?'Atrasado':'A pagar'))}</span></label>${!o.paid&&!o.parcial?`<button class="lnk" data-act="parc-pay" data-id="${t.id}" data-k="${o.key}">Outro valor</button>`:''}`;
   return `<div class="row" ${t?`data-act="edit-tx" data-id="${t.id}" role="button" tabindex="0"`:''} style="${t?'cursor:pointer':''}"><span class="dt">${dBr(o.date)}</span><div class="ds"><b>${esc(d?d.credor:t.descricao)}${t?.anexos?.length?` <button class="chip sm" style="vertical-align:1px" data-act="ver-anexo" data-id="${t.id}" aria-label="Ver nota fiscal">${ic('clip').replace('class="ic"','class="ic" style="width:12px;height:12px"')}${t.anexos.length>1?t.anexos.length:'Nota'}</button>`:''}</b><small>${esc(d?'Parcela da dívida':(t.categoria||''))}${card?' · '+esc(card.nome):t?.meio&&MEIOS[t.meio]?' · '+MEIOS[t.meio]:''}</small></div><div class="ct">${forma}${pz}</div><div class="money ${rec?'in':''}">${o.variavel&&!o.informado?'≈ ':''}${rec?'+':''}${brl(o.cents)}</div><div class="end">${stat}</div></div>`}
 function txListHtml(){let L=occs(S.month).slice().sort((a,b)=>a.date.localeCompare(b.date));
   if(S.fTipo!=='todos')L=L.filter(o=>tipoOf(o)===S.fTipo);
@@ -589,19 +589,22 @@ function casCfgSave(){const er=$('#cc_e'),fail=m=>{er.textContent=m;er.hidden=fa
 
 /* ---------- pagamento com valor diferente (parcial) ---------- */
 function parcForm(t,key){const o=occsOf(t,addM(key,1)).filter(x=>x.key===key),full=o[0]?.full??o[0]?.cents??0,pc=t.parciais?.[key],rec=t.tipo==='receita',vb=rec?'recebeu':'pagou',lbl=t.modo==='parcelado'&&o[0]?.n?` (parcela ${o[0].n}/${o[0].N})`:'';
-  openDialog(mHead(rec?'Recebeu outro valor':'Pagou outro valor')+`<form class="fm" id="pform" novalidate><p class="fld w"><b>${esc(t.descricao)}</b>${lbl} · ${mShort(key)}<br><span class="hint">Valor previsto: ${brl(full)}</span></p>
-    <div class="fld w"><label for="pp_v">Quanto você ${vb} de fato</label><input class="inp" id="pp_v" inputmode="decimal" value="${pc?moneyInput(pc.c):''}" placeholder="0,00" autocomplete="off"></div>
+  openDialog(mHead(rec?'Recebeu outro valor':'Pagou outro valor')+`<form class="fm" id="pform" novalidate><p class="fld w"><b>${esc(t.descricao)}</b>${lbl} · ${mShort(key)}<br><span class="hint">Valor previsto: ${brl(full)} · se não ${vb} nada, digite 0</span></p>
+    <div class="fld w"><label for="pp_v">Quanto você ${vb} de fato</label><input class="inp" id="pp_v" inputmode="decimal" value="${pc?moneyInput(pc.c):''}" enterkeyhint="done" placeholder="0,00" autocomplete="off"></div>
     <div class="fld w" role="radiogroup" aria-label="O que fazer com a diferença"><label class="opt"><input type="radio" name="pp_m" value="resto" ${!pc||!pc.quitado?'checked':''}> <span><b>A diferença continua pendente neste mês</b><small>Aparece em "Precisa de você" até ${rec?'receber':'pagar'} o restante</small></span></label>
     <label class="opt"><input type="radio" name="pp_m" value="prox"> <span><b>Passar a diferença para o mês seguinte</b><small>Cria um lançamento à vista em ${mShort(addM(key,1))} com o restante</small></span></label>
     <label class="opt"><input type="radio" name="pp_m" value="quit" ${pc?.quitado?'checked':''}> <span><b>Considerar quitado com esse valor</b><small>Desconto ou acordo: não falta nada</small></span></label></div>
     <div class="err" id="pp_e" hidden></div></form>
     <div class="mf">${pc?`<button class="btn danger sp" data-act="parc-del" data-id="${t.id}" data-k="${key}">Desfazer</button>`:''}<button class="btn" data-act="close">Cancelar</button><button class="btn pri" data-act="parc-save" data-id="${t.id}" data-k="${key}" data-full="${full}">Salvar</button></div>`);$('#pp_v').focus()}
+document.addEventListener('submit',e=>{if(e.target.id!=='gate'&&!e.target.closest('#gate'))e.preventDefault()},true);
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pp_v'){e.preventDefault();document.querySelector('[data-act=parc-save]')?.click()}});
 async function parcSave(t,key,full){const c=parseMoney($('#pp_v').value),m=(document.querySelector('[name=pp_m]:checked')||{}).value||'resto',er=$('#pp_e');
-  if(c==null||c<=0){er.textContent='Digite o valor, maior que zero.';er.hidden=false;return}
-  if(c>=full&&m!=='quit'){closeDialog();await write(()=>store.patch('tx',t.id,{parciais:{[key]:null},pagos:{[key]:true},pagosEm:{[key]:Date.now()}}),t.tipo==='receita'?'Marcado como recebido':'Marcado como pago');return}
+  if(c==null||c<0){er.textContent='Digite o valor (pode ser 0).';er.hidden=false;return}
+  if(c===0&&m==='resto'){closeDialog();await write(()=>store.patch('tx',t.id,{parciais:{[key]:null},pagos:{[key]:false}}),'Nada pago: o valor todo continua pendente');return}
+  if(c>0&&c>=full&&m!=='quit'){closeDialog();await write(()=>store.patch('tx',t.id,{parciais:{[key]:null},pagos:{[key]:true},pagosEm:{[key]:Date.now()}}),t.tipo==='receita'?'Marcado como recebido':'Marcado como pago');return}
   const ts=Date.now();closeDialog();
   if(m==='prox'){const nk=addM(key,1),d=clampDay(nk,+(occsOf(t,addM(key,1)).find(x=>x.key===key)?.date||t.data).slice(8,10)),dif=full-c;
-    await write(()=>store.patch('tx',t.id,{parciais:{[key]:{c,ts,quitado:true}},pagos:{[key]:true},pagosEm:{[key]:ts}}));
+    await write(()=>store.patch('tx',t.id,{parciais:{[key]:{c,ts,quitado:true,prox:true}},pagos:{[key]:true},pagosEm:{[key]:ts}}));
     await write(()=>store.put('tx',uid(),clean({tipo:t.tipo,descricao:`Restante de ${mShort(key)}: ${t.descricao}`,modo:'avista',valorCents:dif,valorBase:'total',data:d,categoria:t.categoria,grupo:t.grupo??null,meio:t.meio||'pix',cartaoId:'',pagos:{},pagosEm:{},criadoEm:ts})),`Diferença de ${brl(dif)} passada para ${mShort(nk)}`);return}
   await write(()=>store.patch('tx',t.id,{parciais:{[key]:{c,ts,quitado:m==='quit'}},...(m==='quit'?{pagos:{[key]:true},pagosEm:{[key]:ts}}:{pagos:{[key]:false}})}),m==='quit'?'Salvo com o valor ajustado':`Salvo: falta ${brl(full-c)}`)}
 /* ---------- importar extrato ---------- */
@@ -826,6 +829,6 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-act2]');if
   const h=location.hash.slice(1);if(PAGES.some(x=>x[0]===h))S.page=h;
   if('serviceWorker' in navigator){let recarregou=false;const tinha=!!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!tinha||recarregou)return;recarregou=true;location.reload()});
-    navigator.serviceWorker.register('sw.js?v=17',{updateViaCache:'none'}).then(r=>{const up=()=>r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')up()});setInterval(up,30*60*1000)}).catch(e=>console.warn(e))}
+    navigator.serviceWorker.register('sw.js?v=18',{updateViaCache:'none'}).then(r=>{const up=()=>r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')up()});setInterval(up,30*60*1000)}).catch(e=>console.warn(e))}
   F_.onAuthStateChanged(auth,u=>{if(u&&u.emailVerified){enter(u)}else{entered=false;showGate(true);drawGate()}});
 })();
