@@ -1,4 +1,4 @@
-const APP_VER=20;
+const APP_VER=21;
 
 /* ---------- utilidades ---------- */
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -427,6 +427,7 @@ function verAnexo(aid,n,tot){openDialog(mHead(tot>1?`Foto ${n} de ${tot}`:'Nota 
   store.getAnexo(aid).then(d=>{const b=$('#ax');if(!b)return;b.innerHTML=d?.dataUrl?`<img src="${d.dataUrl}" alt="Nota fiscal anexada" style="width:100%;border-radius:12px;display:block"><p class="hint" style="margin-top:8px">No celular, toque e segure a foto para salvar.</p>`:'<p class="err">Não encontrei essa foto. Confira a internet e tente de novo.</p>'}).catch(e=>{console.warn(e);const b=$('#ax');if(b)b.innerHTML='<p class="err">Não consegui abrir a foto. Confira a internet e tente de novo.</p>'})}
 function openTx(tipo,tx){
   F=tx?{...tx,id:tx.id,valor:moneyInput(tx.valorCents),jaPago:tx.modo==='avista'&&tx.pagos?.[firstDate(tx).slice(0,7)]===true,err:'',valorVariavelAntes:tx.valorVariavel===true}:{tipo:tipo||'despesa',descricao:'',modo:'avista',valor:'',valorBase:'total',parcelas:2,parcelaInicial:1,data:TODAY,fim:'',categoria:catDefault(tipo==='receita'),meio:'pix',cartaoId:'',jaPago:true,obs:'',err:'',valorVariavel:false,valorMes:''};
+  if(!tx&&F.tipo==='despesa'&&S.page==='faturas'&&S.fatCard&&S.cards.some(c=>c.id===S.fatCard))F.cartaoId=S.fatCard;
   if(F.cartaoId)F.meio='cartao';
   openDialog(`<div id="txf"></div>`);drawTxForm()}
 function txPreview(){const vr=F.modo==='recorrente'&&F.valorVariavel;const c=parseMoney(F.valor)||0;if(!c&&!vr)return 'Digite o valor para ver como fica.';
@@ -553,7 +554,7 @@ function pageFaturas(){const k=S.month;
   const rows=[...D.L].sort((a,b)=>(a.tx.data||'').localeCompare(b.tx.data||'')||b.cents-a.cents).map(o=>{const t=o.tx,qd=t.modo==='recorrente'?`Mensal · dia ${t.data.slice(8,10)}`:`${dBr(t.data)}/${t.data.slice(2,4)}`;
     return `<button class="frow" data-act="edit-tx" data-id="${t.id}"><span class="fd">${qd}</span><span class="fn"><b>${esc(t.descricao)}</b><small>${esc(t.categoria||'')}${o.n?` · parcela ${o.n}/${o.N}`:''}${t.modo==='parcelado'&&o.n<o.N?` · faltam ${o.N-o.n}`:''}</small></span><b class="fv">${brl(o.cents)}</b></button>`}).join('');
   const prox=[1,2,3,4,5,6].map(i=>{const m=addM(k,i),L=occs(m).filter(o=>o.tx?.cartaoId===c.id);return[m,L.reduce((a,o)=>a+o.cents,0),L.filter(o=>o.tx.modo==='parcelado').reduce((a,o)=>a+o.cents,0)]});
-  return `<div class="head land"><div><h1>Faturas</h1><p>Fatura de ${mLong(k)} de cada cartão. Use as setas do mês no topo para ver outras faturas.</p></div><div class="acts"><button class="btn" data-go="cartoes">Cartões</button><button class="btn pri" data-act="new-desp">${ic('plus')}Compra</button></div></div>
+  return `<div class="head land"><div><h1>Faturas</h1><p>Fatura de ${mLong(k)} de cada cartão. Use as setas do mês no topo para ver outras faturas.</p></div><div class="acts"><button class="btn" data-go="cartoes">Cartões</button><button class="btn pri" data-act="new-desp">${ic('plus')}Compra no ${esc(c.nome)}</button></div></div>
   <div class="fattabs">${tabs}</div>
   <section class="card glass land"><div class="cardhead"><div><h2>${esc(c.nome)}</h2><small>${esc(c.titular||'')}${c.titular?' · ':''}fecha dia ${c.fecha}, vence dia ${c.venc}</small></div>${st}</div>
    <div class="fattop"><div><small class="sub">Total da fatura</small><div class="big" style="font-size:30px">${brl(D.tot)}</div><small class="sub">${D.tot?(D.pend?`${brl(D.pend)} em aberto${D.pago?` · ${brl(D.pago)} pago`:''}`:'Paga'):'Nenhuma compra nesta fatura'}</small></div>
@@ -909,6 +910,6 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-act2]');if
   const h=location.hash.slice(1);if(PAGES.some(x=>x[0]===h))S.page=h;
   if('serviceWorker' in navigator){let recarregou=false;const tinha=!!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!tinha||recarregou)return;recarregou=true;location.reload()});
-    navigator.serviceWorker.register('sw.js?v=20',{updateViaCache:'none'}).then(r=>{const up=()=>r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')up()});setInterval(up,30*60*1000)}).catch(e=>console.warn(e))}
+    navigator.serviceWorker.register('sw.js?v=21',{updateViaCache:'none'}).then(r=>{const up=()=>r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')up()});setInterval(up,30*60*1000)}).catch(e=>console.warn(e))}
   F_.onAuthStateChanged(auth,u=>{if(u&&u.emailVerified){enter(u)}else{entered=false;showGate(true);drawGate()}});
 })();
