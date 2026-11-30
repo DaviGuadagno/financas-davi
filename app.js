@@ -1,4 +1,4 @@
-const APP_VER=16;
+const APP_VER=17;
 
 /* ---------- utilidades ---------- */
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -47,7 +47,7 @@ function parcelaCents(tx,i){const N=tx.parcelas||1;if(tx.valorBase==='parcela')r
   const base=Math.floor(tx.valorCents/N);return i<N?base:tx.valorCents-base*(N-1)}
 function firstDate(tx){const card=tx.cartaoId&&S.cards.find(c=>c.id===tx.cartaoId);return card?faturaDue(tx.data,card):tx.data}
 function occsOf(tx,limitKey){const out=[],start=firstDate(tx),k0=start.slice(0,7),day=+start.slice(8,10);
-  const mk=(off,n,N,c)=>{const key=addM(k0,off),vr=tx.modo==='recorrente'&&tx.valorVariavel===true,inf=vr&&tx.valores?.[key]!=null;out.push({tx,key,date:clampDay(key,day),cents:inf?tx.valores[key]:c,n,N,paid:tx.pagos?.[key]===true,variavel:vr,informado:inf})};
+  const mk=(off,n,N,c)=>{const key=addM(k0,off),vr=tx.modo==='recorrente'&&tx.valorVariavel===true,inf=vr&&tx.valores?.[key]!=null;const o={tx,key,date:clampDay(key,day),cents:inf?tx.valores[key]:c,n,N,paid:tx.pagos?.[key]===true,variavel:vr,informado:inf},pc=!tx.cartaoId&&tx.parciais?.[key];if(pc&&pc.c>0){if(pc.quitado){out.push({...o,full:o.cents,cents:pc.c,paid:true,ts:pc.ts,parcial:'quitado'});return}out.push({...o,full:o.cents,cents:pc.c,paid:true,ts:pc.ts,parcial:'parte'});out.push({...o,full:o.cents,cents:Math.max(0,o.cents-pc.c),ts:o.paid?tx.pagosEm?.[key]:undefined,parcial:'resto'});return}out.push(o)};
   if(tx.modo==='parcelado'){const N=tx.parcelas||1,k=tx.parcelaInicial||1;for(let i=k;i<=N;i++)mk(i-k,i,N,parcelaCents(tx,i))}
   else if(tx.modo==='recorrente'){const end=tx.fim&&tx.fim<limitKey?tx.fim:limitKey;for(let o=0;addM(k0,o)<=end;o++)mk(o,null,null,tx.valorCents)}
   else mk(0,null,null,tx.valorCents);
@@ -230,7 +230,7 @@ function pagePainel(){
       ${S.debts.length?debtSummary(best):emptyBox('Nenhuma dívida cadastrada','Cadastre saldo, juros e parcela de cada uma para calcular a ordem e o prazo.',`<button class="btn sm pri" data-act="new-debt">Cadastrar dívida</button>`)}</section>
   </div>`}
 function saldoAtual(){const b=S.cfg.saldoBase;if(!b)return null;let v=b.valorCents;const lim=addM(CUR,12);
-  for(const t of S.tx){const pe=t.pagosEm||{};for(const o of occsOf(t,lim)){if(!o.paid)continue;const ts=pe[o.key];if(!(ts!=null?ts>=b.ts:o.date>b.data))continue;v+=t.tipo==='receita'?o.cents:-o.cents}}
+  for(const t of S.tx){const pe=t.pagosEm||{};for(const o of occsOf(t,lim)){if(!o.paid)continue;const ts=o.ts!==undefined?o.ts:pe[o.key];if(!(ts!=null?ts>=b.ts:o.date>b.data))continue;v+=t.tipo==='receita'?o.cents:-o.cents}}
   return v}
 function saldoBox(){const a=saldoAtual(),attrs='role="button" tabindex="0" data-act="set-saldo" style="cursor:pointer"';
   if(a==null)return `<div class="kpi glass land feat" ${attrs}><div class="lab">Saldo atual</div><div class="val" style="font-size:19px">Informar saldo</div><div class="sub">Toque e digite quanto tem hoje nas contas</div></div>`;
@@ -257,7 +257,7 @@ function attItem(a){if(a.kind==='val'){const t=a.o.tx;return `<div class="item">
   const late=a.date<TODAY,when=late?`venceu ${dBr(a.date)}`:a.date===TODAY?'vence hoje':`vence ${dBr(a.date)}`;
   if(a.kind==='fatura')return `<div class="item"><span class="tag ${late?'bad':'warn'}">${ic('cartao')}</span><div class="tx"><b>Fatura ${esc(a.card.nome)} · ${brl(a.cents)}</b><small>Fatura de ${mShort(a.key)} · ${when}</small></div><button class="btn sm" data-act="ask-fatura" data-card="${a.card.id}" data-k="${a.key}">Pagar</button></div>`;
   if(a.kind==='debt'){const d=a.o.debt;return `<div class="item"><span class="tag ${late?'bad':'warn'}">${ic('divida')}</span><div class="tx"><b>${esc(d.credor)} · ${brl(a.cents)}</b><small>Dívida · ${when}</small></div><button class="btn sm" data-act="pay-debt" data-id="${d.id}">Pagar</button></div>`}
-  const t=a.o.tx,rec=t.tipo==='receita';return `<div class="item"><span class="tag ${rec?'good':late?'bad':'warn'}">${ic(rec?'up':late?'alert':'clock')}</span><div class="tx"><b>${esc(t.descricao)} · ${brl(a.cents)}</b><small>${rec?(late?'previsto '+dBr(a.date):'previsto '+dBr(a.date)):when}</small></div><button class="btn sm" data-act="mark" data-id="${t.id}" data-k="${a.o.key}">${rec?'Recebi':'Paguei'}</button></div>`}
+  const t=a.o.tx,rec=t.tipo==='receita';return `<div class="item"><span class="tag ${rec?'good':late?'bad':'warn'}">${ic(rec?'up':late?'alert':'clock')}</span><div class="tx"><b>${a.o.parcial==='resto'?'Restante: ':''}${esc(t.descricao)} · ${brl(a.cents)}</b><small>${rec?'previsto '+dBr(a.date):when}${a.o.parcial==='resto'?` · já ${rec?'recebido':'pago'} ${brl(a.o.full-a.cents)} de ${brl(a.o.full)}`:''}</small></div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${a.o.parcial?'':`<button class="btn sm" data-act="parc-pay" data-id="${t.id}" data-k="${a.o.key}">Outro valor</button>`}<button class="btn sm" data-act="mark" data-id="${t.id}" data-k="${a.o.key}">${rec?'Recebi':'Paguei'}</button></div></div>`}
 function groupStack(s){const t=s.out||1;return `<div class="stack" role="img" aria-label="Divisão por grupo">${Object.keys(GRUPOS).filter(g=>s.grp[g]).map(g=>`<i style="width:${s.grp[g]/t*100}%;background:${GRUPOS[g].cor}" data-tip="${esc(GRUPOS[g].nome+': '+brl(s.grp[g]))}"></i>`).join('')}</div><div class="legend" style="margin-top:8px">${Object.keys(GRUPOS).map(g=>`<span><i style="background:${GRUPOS[g].cor}"></i>${GRUPOS[g].nome} ${Math.round(s.grp[g]/t*100)}%</span>`).join('')}</div>`}
 const catColor=c=>{for(const g in CAT_D)if(CAT_D[g].includes(c))return GRUPOS[g].cor;const x=(S.cfg.cats||[]).find(i=>i.nome===c);return x?GRUPOS[x.grupo]?.cor||'var(--g2)':'var(--g2)'};
 function catBar(c,v,max,total,meta=''){return `<button class="bar" data-act="filter-cat" data-c="${esc(c)}"><span class="nm">${esc(c)}</span><span class="vl">${brl(v)}</span><span class="tr"><i style="width:${v/max*100}%;background:${catColor(c)}"></i></span><span class="mt"><span>${Math.round(v/total*100)}% das saídas</span>${meta}</span></button>`}
@@ -265,8 +265,9 @@ function catBar(c,v,max,total,meta=''){return `<button class="bar" data-act="fil
 function txRow(o){const d=o.debt,t=o.tx,rec=tipoOf(o)==='receita';
   const forma=d?'<span class="chip sm warn">Dívida</span>':t.modo==='parcelado'?`<span class="chip sm">Parcela ${o.n}/${o.N}</span>`:t.modo==='recorrente'?(o.variavel?`<span class="chip sm ${o.informado?'':'warn'}">${o.informado?'Variável':'Estimado'}</span> <button class="btn sm" data-act="set-val" data-id="${t.id}" data-k="${o.key}">${o.informado?'Alterar':'Informar'}</button>`:'<span class="chip sm">Recorrente</span>'):'<span class="chip sm">À vista</span>';
   const card=t?.cartaoId&&S.cards.find(c=>c.id===t.cartaoId);
-  const stat=d?`<button class="btn sm" data-act="pay-debt" data-id="${d.id}">Pagar</button>`:card?(o.paid?'<span class="chip sm good">Fatura paga</span>':'<span class="chip sm">Na fatura</span>'):`<label class="tog" data-stop="1"><input type="checkbox" data-act="mark-box" data-id="${t.id}" data-k="${o.key}" ${o.paid?'checked':''}><span>${o.paid?(rec?'Recebido':'Pago'):(rec?'A receber':(o.date<TODAY?'Atrasado':'A pagar'))}</span></label>`;
-  return `<div class="row" ${t?`data-act="edit-tx" data-id="${t.id}" role="button" tabindex="0"`:''} style="${t?'cursor:pointer':''}"><span class="dt">${dBr(o.date)}</span><div class="ds"><b>${esc(d?d.credor:t.descricao)}${t?.anexos?.length?` <button class="chip sm" style="vertical-align:1px" data-act="ver-anexo" data-id="${t.id}" aria-label="Ver nota fiscal">${ic('clip').replace('class="ic"','class="ic" style="width:12px;height:12px"')}${t.anexos.length>1?t.anexos.length:'Nota'}</button>`:''}</b><small>${esc(d?'Parcela da dívida':(t.categoria||''))}${card?' · '+esc(card.nome):t?.meio&&MEIOS[t.meio]?' · '+MEIOS[t.meio]:''}</small></div><div class="ct">${forma}</div><div class="money ${rec?'in':''}">${o.variavel&&!o.informado?'≈ ':''}${rec?'+':''}${brl(o.cents)}</div><div class="end">${stat}</div></div>`}
+  const pz=o.parcial==='parte'?` <span class="chip sm good">Parte paga</span>`:o.parcial==='resto'?` <span class="chip sm warn">Restante</span>`:o.parcial==='quitado'?` <span class="chip sm">Valor ajustado</span>`:'';
+  const stat=o.parcial==='parte'||o.parcial==='quitado'?`<button class="btn sm" data-act="parc-pay" data-id="${t.id}" data-k="${o.key}">${rec?'Recebido':'Pago'} ${o.parcial==='parte'?'em parte':'ajustado'}</button>`:d?`<button class="btn sm" data-act="pay-debt" data-id="${d.id}">Pagar</button>`:card?(o.paid?'<span class="chip sm good">Fatura paga</span>':'<span class="chip sm">Na fatura</span>'):`<label class="tog" data-stop="1"><input type="checkbox" data-act="mark-box" data-id="${t.id}" data-k="${o.key}" ${o.paid?'checked':''}><span>${o.paid?(rec?'Recebido':'Pago'):(rec?'A receber':(o.date<TODAY?'Atrasado':'A pagar'))}</span></label>${!o.paid&&!o.parcial?`<button class="lnk" data-act="parc-pay" data-id="${t.id}" data-k="${o.key}">Outro valor</button>`:''}`;
+  return `<div class="row" ${t?`data-act="edit-tx" data-id="${t.id}" role="button" tabindex="0"`:''} style="${t?'cursor:pointer':''}"><span class="dt">${dBr(o.date)}</span><div class="ds"><b>${esc(d?d.credor:t.descricao)}${t?.anexos?.length?` <button class="chip sm" style="vertical-align:1px" data-act="ver-anexo" data-id="${t.id}" aria-label="Ver nota fiscal">${ic('clip').replace('class="ic"','class="ic" style="width:12px;height:12px"')}${t.anexos.length>1?t.anexos.length:'Nota'}</button>`:''}</b><small>${esc(d?'Parcela da dívida':(t.categoria||''))}${card?' · '+esc(card.nome):t?.meio&&MEIOS[t.meio]?' · '+MEIOS[t.meio]:''}</small></div><div class="ct">${forma}${pz}</div><div class="money ${rec?'in':''}">${o.variavel&&!o.informado?'≈ ':''}${rec?'+':''}${brl(o.cents)}</div><div class="end">${stat}</div></div>`}
 function txListHtml(){let L=occs(S.month).slice().sort((a,b)=>a.date.localeCompare(b.date));
   if(S.fTipo!=='todos')L=L.filter(o=>tipoOf(o)===S.fTipo);
   if(S.fCat)L=L.filter(o=>(o.debt?'Pagamento de dívida':o.tx.categoria)===S.fCat);
@@ -585,6 +586,24 @@ function casCfgSave(){const er=$('#cc_e'),fail=m=>{er.textContent=m;er.hidden=fa
   if(!ps.length)return fail('Cadastre pelo menos um participante.');
   const fora=(S.cas||[]).filter(x=>!ps.some(p=>p.id===x.participanteId));if(fora.length){const nm=(casCfg()?.participantes||[]).filter(p=>fora.some(x=>x.participanteId===p.id)).map(p=>p.nome).join(', ');return fail(`${nm||'Um participante removido'} tem pagamentos registrados. Exclua os pagamentos antes de remover.`)}
   closeDialog();write(()=>store.cfg(clean({...S.cfg,casamento:{inicio,parcelas,dia,participantes:ps}})),'Parcelamento salvo')}
+
+/* ---------- pagamento com valor diferente (parcial) ---------- */
+function parcForm(t,key){const o=occsOf(t,addM(key,1)).filter(x=>x.key===key),full=o[0]?.full??o[0]?.cents??0,pc=t.parciais?.[key],rec=t.tipo==='receita',vb=rec?'recebeu':'pagou',lbl=t.modo==='parcelado'&&o[0]?.n?` (parcela ${o[0].n}/${o[0].N})`:'';
+  openDialog(mHead(rec?'Recebeu outro valor':'Pagou outro valor')+`<form class="fm" id="pform" novalidate><p class="fld w"><b>${esc(t.descricao)}</b>${lbl} · ${mShort(key)}<br><span class="hint">Valor previsto: ${brl(full)}</span></p>
+    <div class="fld w"><label for="pp_v">Quanto você ${vb} de fato</label><input class="inp" id="pp_v" inputmode="decimal" value="${pc?moneyInput(pc.c):''}" placeholder="0,00" autocomplete="off"></div>
+    <div class="fld w" role="radiogroup" aria-label="O que fazer com a diferença"><label class="opt"><input type="radio" name="pp_m" value="resto" ${!pc||!pc.quitado?'checked':''}> <span><b>A diferença continua pendente neste mês</b><small>Aparece em "Precisa de você" até ${rec?'receber':'pagar'} o restante</small></span></label>
+    <label class="opt"><input type="radio" name="pp_m" value="prox"> <span><b>Passar a diferença para o mês seguinte</b><small>Cria um lançamento à vista em ${mShort(addM(key,1))} com o restante</small></span></label>
+    <label class="opt"><input type="radio" name="pp_m" value="quit" ${pc?.quitado?'checked':''}> <span><b>Considerar quitado com esse valor</b><small>Desconto ou acordo: não falta nada</small></span></label></div>
+    <div class="err" id="pp_e" hidden></div></form>
+    <div class="mf">${pc?`<button class="btn danger sp" data-act="parc-del" data-id="${t.id}" data-k="${key}">Desfazer</button>`:''}<button class="btn" data-act="close">Cancelar</button><button class="btn pri" data-act="parc-save" data-id="${t.id}" data-k="${key}" data-full="${full}">Salvar</button></div>`);$('#pp_v').focus()}
+async function parcSave(t,key,full){const c=parseMoney($('#pp_v').value),m=(document.querySelector('[name=pp_m]:checked')||{}).value||'resto',er=$('#pp_e');
+  if(c==null||c<=0){er.textContent='Digite o valor, maior que zero.';er.hidden=false;return}
+  if(c>=full&&m!=='quit'){closeDialog();await write(()=>store.patch('tx',t.id,{parciais:{[key]:null},pagos:{[key]:true},pagosEm:{[key]:Date.now()}}),t.tipo==='receita'?'Marcado como recebido':'Marcado como pago');return}
+  const ts=Date.now();closeDialog();
+  if(m==='prox'){const nk=addM(key,1),d=clampDay(nk,+(occsOf(t,addM(key,1)).find(x=>x.key===key)?.date||t.data).slice(8,10)),dif=full-c;
+    await write(()=>store.patch('tx',t.id,{parciais:{[key]:{c,ts,quitado:true}},pagos:{[key]:true},pagosEm:{[key]:ts}}));
+    await write(()=>store.put('tx',uid(),clean({tipo:t.tipo,descricao:`Restante de ${mShort(key)}: ${t.descricao}`,modo:'avista',valorCents:dif,valorBase:'total',data:d,categoria:t.categoria,grupo:t.grupo??null,meio:t.meio||'pix',cartaoId:'',pagos:{},pagosEm:{},criadoEm:ts})),`Diferença de ${brl(dif)} passada para ${mShort(nk)}`);return}
+  await write(()=>store.patch('tx',t.id,{parciais:{[key]:{c,ts,quitado:m==='quit'}},...(m==='quit'?{pagos:{[key]:true},pagosEm:{[key]:ts}}:{pagos:{[key]:false}})}),m==='quit'?'Salvo com o valor ajustado':`Salvo: falta ${brl(full-c)}`)}
 /* ---------- importar extrato ---------- */
 let IMP=null,IMP_T='';
 const IMP_RULES=[
@@ -699,6 +718,9 @@ document.addEventListener('click',async e=>{
     case 'set-val':if(tx)valForm(tx,a.dataset.k);break;
     case 'val-save':{const c=parseMoney($('#v_c').value);if(c==null||c<0){const er=$('#v_e');er.textContent='Digite o valor.';er.hidden=false;break}const k=a.dataset.k;closeDialog();write(()=>store.patch('tx',id,{valores:{[k]:c}}),'Valor salvo');break}
     case 'mark':if(tx)togglePaid(tx,a.dataset.k,true);break;
+    case 'parc-pay':e.stopPropagation();if(tx)parcForm(tx,a.dataset.k);break;
+    case 'parc-save':if(tx)parcSave(tx,a.dataset.k,+a.dataset.full);break;
+    case 'parc-del':{const k=a.dataset.k;closeDialog();if(tx)write(()=>store.patch('tx',id,{parciais:{[k]:null},pagos:{[k]:false}}),'Pagamento parcial desfeito');break}
     case 'mark-box':e.stopPropagation();if(tx)togglePaid(tx,a.dataset.k,a.checked);break;
     case 'f-tipo':S.fTipo=a.dataset.v;render(false);break;
     case 'filter-cat':S.fCat=a.dataset.c;S.fTipo='todos';go('lancamentos');break;
@@ -804,6 +826,6 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-act2]');if
   const h=location.hash.slice(1);if(PAGES.some(x=>x[0]===h))S.page=h;
   if('serviceWorker' in navigator){let recarregou=false;const tinha=!!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!tinha||recarregou)return;recarregou=true;location.reload()});
-    navigator.serviceWorker.register('sw.js?v=16',{updateViaCache:'none'}).then(r=>{const up=()=>r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')up()});setInterval(up,30*60*1000)}).catch(e=>console.warn(e))}
+    navigator.serviceWorker.register('sw.js?v=17',{updateViaCache:'none'}).then(r=>{const up=()=>r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')up()});setInterval(up,30*60*1000)}).catch(e=>console.warn(e))}
   F_.onAuthStateChanged(auth,u=>{if(u&&u.emailVerified){enter(u)}else{entered=false;showGate(true);drawGate()}});
 })();

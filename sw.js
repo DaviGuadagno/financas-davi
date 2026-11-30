@@ -1,5 +1,5 @@
-const V='fd-v16';
-const FILES=['./','index.html','app.css?v=16','app.js?v=16','firebase-bundle.js?v=16','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png'];
+const V='fd-v17';
+const FILES=['./','index.html','app.css?v=17','app.js?v=17','firebase-bundle.js?v=17','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;
