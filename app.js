@@ -1,4 +1,4 @@
-const APP_VER=23;
+const APP_VER=24;
 
 /* ---------- utilidades ---------- */
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -33,7 +33,7 @@ const CAT_R=['Salário','Pró-labore','Comissões','Trabalhos extras','Rendiment
 const MEIOS={pix:'Pix / conta',debito:'Débito',cartao:'Crédito',dinheiro:'Dinheiro',boleto:'Boleto'};
 
 /* ---------- estado ---------- */
-const S={tx:[],debts:[],cards:[],cas:[],inv:[],cfg:{},loaded:{tx:false,debts:false,cards:false,cas:false,inv:false},page:'painel',month:CUR,fTipo:'todos',fCat:'',fStatus:'',fMeios:[],fText:'',sel:{},day:null,strategy:null,offline:false,unreach:false,planMonths:null};
+const S={tx:[],debts:[],cards:[],cas:[],inv:[],cfg:{},loaded:{tx:false,debts:false,cards:false,cas:false,inv:false},page:'painel',month:CUR,fTipo:'todos',fCat:'',fStatus:'',fMeios:[],fText:'',fVal:'',sel:{},day:null,strategy:null,offline:false,unreach:false,planMonths:null};
 const PAGES=[['painel','Painel','painel'],['lancamentos','Lançamentos','lista'],['para-onde-vai','Para onde vai','pizza'],['dividas','Dívidas','divida'],['cartoes','Cartões','cartao'],['faturas','Faturas','fatura'],['proximos-meses','Próximos meses','cal'],['casamento','Casamento','anel'],['investimentos','Investimentos','invest'],['categorias','Categorias','tag']];
 const groupOf=(tx)=>{if(tx.grupo)return tx.grupo;for(const g in CAT_D)if(CAT_D[g].includes(tx.categoria))return g;return 'nao'};
 
@@ -281,6 +281,7 @@ function txListHtml(){let L=occs(S.month).slice().sort((a,b)=>a.date.localeCompa
   if(S.fCat)L=L.filter(o=>(o.debt?'Pagamento de dívida':o.tx.categoria)===S.fCat);
   if(S.fStatus==='abertos')L=L.filter(o=>!o.paid);if(S.fStatus==='pagos')L=L.filter(o=>o.paid);
   if(S.fMeios.length)L=L.filter(o=>S.fMeios.includes(meioKey(o)));
+  if(S.fVal.trim()){const q=S.fVal.trim(),exato=/[,.]\d{1,2}$/.test(q),c=parseMoney(q);if(c!=null){const vs=o=>[o.cents,o.full,o.debt?null:o.tx.valorCents].filter(x=>x!=null);L=L.filter(o=>vs(o).some(v=>exato?v===c:Math.floor(v/100)===Math.floor(c/100)))}}
   if(S.fText){const q=S.fText.toLowerCase();L=L.filter(o=>(o.debt?o.debt.credor:(o.tx.descricao+' '+o.tx.categoria)).toLowerCase().includes(q))}
   if(!L.length)return emptyBox(occs(S.month).length?'Nada com esses filtros':'Nenhum lançamento neste mês',occs(S.month).length?'Limpe os filtros para ver tudo.':'Registre uma receita ou despesa à vista, parcelada ou recorrente.',occs(S.month).length?'':`<button class="btn sm pri" data-act="new-tx">Novo lançamento</button>`);
   const ent=L.filter(o=>tipoOf(o)==='receita').reduce((a,o)=>a+o.cents,0),sai=L.filter(o=>tipoOf(o)!=='receita').reduce((a,o)=>a+o.cents,0);
@@ -292,7 +293,7 @@ function pageLanc(){const s=sums(S.month),cats=[...new Set(occs(S.month).map(o=>
     <select class="sel" id="f-cat" aria-label="Categoria"><option value="">Todas as categorias</option>${cats.map(c=>`<option ${S.fCat===c?'selected':''}>${esc(c)}</option>`).join('')}</select>
     <select class="sel" id="f-status" aria-label="Situação"><option value="">Toda situação</option><option value="abertos" ${S.fStatus==='abertos'?'selected':''}>Em aberto</option><option value="pagos" ${S.fStatus==='pagos'?'selected':''}>Pagos e recebidos</option></select>
     ${meioFiltroHtml()}
-    <input class="inp" id="f-text" placeholder="Buscar descrição" value="${esc(S.fText)}" aria-label="Buscar"></div>
+    <input class="inp" id="f-text" placeholder="Buscar descrição" value="${esc(S.fText)}" aria-label="Buscar"><input class="inp fval" id="f-val" inputmode="decimal" placeholder="Valor: 0,00" value="${esc(S.fVal)}" aria-label="Buscar por valor" autocomplete="off"></div>
     <div class="scroll"><div id="txlist">${txListHtml()}</div></div></section>`}
 function pageOnde(){const k=S.month,s=sums(k),cats=Object.entries(s.cat).sort((a,b)=>b[1]-a[1]);
   const avg=c=>{const v=[1,2,3].map(i=>sums(addM(k,-i)).cat[c]||0);const n=v.filter(Boolean).length;return n?v.reduce((a,b)=>a+b,0)/n:null};
@@ -917,6 +918,7 @@ function applyField(el){const f=el.dataset.f;if(el.type==='checkbox')F[f]=el.che
 document.addEventListener('input',e=>{
   if(e.target.dataset?.f&&F){applyField(e.target);const p=$('#txprev');if(p)p.innerHTML=txPreview();return}
   if(e.target.id==='f-text'){S.fText=e.target.value;$('#txlist').innerHTML=txListHtml();return}
+  if(e.target.id==='f-val'){S.fVal=e.target.value;$('#txlist').innerHTML=txListHtml();return}
   if(e.target.id==='extra'){const v=+e.target.value;S.cfg={...S.cfg,extraCents:v};$('#extra-v').textContent=brl(v);renderPlan()}});
 document.addEventListener('change',async e=>{
   if(e.target.dataset?.anexo&&F){const files=[...e.target.files];e.target.value='';if(!files.length)return;syncF();const usados=(F.anexos||[]).filter(a=>!(F.anexosRemovidos||[]).includes(a.id)).length+(F.novosAnexos||[]).length;const livres=MAX_ANEXOS-usados;F.anexando=true;drawTxForm();let erro=false;
