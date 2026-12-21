@@ -175,7 +175,7 @@ main{min-width:0;display:flex;flex-direction:column;gap:14px;padding-bottom:30px
 .bar .tr i{display:block;height:100%;border-radius:0 4px 4px 0}
 .bar .mt{grid-column:1/-1;font-size:11.5px;color:var(--fg3);display:flex;gap:9px;flex-wrap:wrap}
 .rows{display:flex;flex-direction:column}
-.row{display:grid;grid-template-columns:62px minmax(0,1.7fr) minmax(0,1fr) 124px 118px;gap:12px;align-items:center;padding:11px 8px;border-top:1px solid var(--line);border-radius:10px;width:100%;text-align:left}
+.row{display:grid;grid-template-columns:62px minmax(0,1.7fr) minmax(0,1fr) 124px 150px;gap:12px;align-items:center;padding:11px 8px;border-top:1px solid var(--line);border-radius:10px;width:100%;text-align:left}
 .row:hover{background:var(--glass-2)}
 .row.hd{color:var(--fg3);font-size:11.5px;border-top:0;padding-block:4px}
 .row.hd:hover{background:none}
@@ -301,3 +301,5 @@ input[type=date],input[type=month]{-webkit-appearance:none;appearance:none;min-h
 @media(max-width:700px){.msel{flex:1 1 100%}.mpop{position:static;margin-top:6px;min-width:0;max-height:none;box-shadow:none}}
 .filters .inp.fval{flex:0 1 140px}@media(max-width:700px){.filters .inp.fval{flex:1 1 100%}}
 @media(min-width:701px){.filters .sel{flex:0 1 160px}.filters .msel{flex:0 1 170px}.filters .inp{flex:1 1 130px}.filters .inp.fval{flex:0 1 120px}}
+
+.row .end{flex-wrap:wrap;align-items:center;gap:4px 0}.row .end .tog{white-space:nowrap}.lnks{display:flex;flex-basis:100%;justify-content:flex-end;gap:12px;white-space:nowrap}.lnks .lnk{margin:0}
