@@ -14,8 +14,8 @@ const dFull=d=>`${dBr(d)}/${d.slice(2,4)}`;
 function fornAvisos(f,c){const a=[],docs=f.docs||[];
   if(c.atras.length)a.push(`<span class="chip sm bad">${c.atras.length} em atraso · ${brl(c.atras.reduce((x,o)=>x+o.cents,0))}</span>`);
   if(f.status!=='negociando'&&!docs.some(d=>d.tipo==='contrato'))a.push('<span class="chip sm warn">Sem contrato anexado</span>');
-  if(c.total&&c.dif>0)a.push(`<span class="chip sm warn">${brl(c.dif)} sem parcela lançada</span>`);
-  if(c.total&&c.dif<0)a.push(`<span class="chip sm warn">Lançado ${brl(-c.dif)} acima do total</span>`);
+  if(c.total&&c.dif>=100)a.push(`<span class="chip sm warn">${brl(c.dif)} sem parcela lançada</span>`);
+  if(c.total&&c.dif<=-100)a.push(`<span class="chip sm warn">Lançado ${brl(-c.dif)} acima do total</span>`);
   return a.length?`<div class="acts">${a.join('')}</div>`:''}
 function fornCard(f){const c=fornCalc(f),st=FORN_ST[f.status]||FORN_ST.fechado,n=(f.docs||[]).length;
   return `<article class="ccard land fcard" role="button" tabindex="0" data-act="forn-open" data-id="${f.id}"><div class="cardhead" style="margin:0"><div><h2>${esc(f.nome)}</h2><small>${esc(f.servico||'')}</small></div><span class="chip sm ${st[1]}">${st[0]}</span></div>
